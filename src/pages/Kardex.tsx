@@ -37,6 +37,14 @@ function DateField({ value, onChange }: { value: string; onChange: (v: string) =
   );
 }
 
+interface StockOption {
+  id: number;
+  name: string;
+  size: string;
+  sede: string;
+  quantity: number;
+}
+
 export default function Kardex() {
   const user = useAuthStore((s) => s.user);
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin);
@@ -56,8 +64,9 @@ export default function Kardex() {
   const [saving, setSaving] = useState(false);
 
   // Stock list for autocomplete
-  const [stocks, setStocks] = useState<{ id: number; name: string; quantity: number }[]>([]);
+  const [stocks, setStocks] = useState<StockOption[]>([]);
   const [stockSearch, setStockSearch] = useState('');
+  const [selectedStock, setSelectedStock] = useState<StockOption | null>(null);
   const [showStockDropdown, setShowStockDropdown] = useState(false);
   const debouncedStockSearch = useDebouncedValue(stockSearch, 300);
 
@@ -89,18 +98,26 @@ export default function Kardex() {
   useEffect(() => {
     if (!showForm) return;
     const q = debouncedStockSearch || undefined;
-    getStocks(q ? { search: q } : {}).then((res) => {
+    const params: Record<string, string> = {};
+    if (q) params.search = q;
+    if (!isSuperAdmin && user?.headquarter_id) {
+      params.headquarter_id = String(user.headquarter_id);
+    }
+    getStocks(params).then((res) => {
       const list = Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
       setStocks(list.map((s: Record<string, unknown>) => {
         const ps = s.plant_size as Record<string, unknown> | undefined;
         const plant = ps?.plant as Record<string, unknown> | undefined;
+        const hq = s.headquarter as Record<string, unknown> | undefined;
         const name = String(plant?.name ?? ps?.name ?? 'Producto');
+        const size = String(ps?.size_name ?? ps?.name ?? '');
+        const sede = String(hq?.name ?? '');
         const id = Number(s.id ?? 0);
         const qty = Number(s.quantity ?? 0);
-        return { id, name, quantity: qty };
+        return { id, name, size, sede, quantity: qty };
       }));
     }).catch(() => setStocks([]));
-  }, [showForm, debouncedStockSearch]);
+  }, [showForm, debouncedStockSearch, isSuperAdmin, user?.headquarter_id]);
 
   const filteredMovements = movements.filter((m) => {
     if (!debouncedSearch) return true;
@@ -125,6 +142,7 @@ export default function Kardex() {
       setShowForm(false);
       setForm({ type: 'entry', stock_id: '', quantity: '1', reason: '' });
       setStockSearch('');
+      setSelectedStock(null);
       loadMovements();
     } catch (err) {
       console.error('[kardex] Error al crear movimiento:', err);
@@ -182,6 +200,8 @@ export default function Kardex() {
               const ps = stock?.plant_size as Record<string, unknown> | undefined;
               const plant = ps?.plant as Record<string, unknown> | undefined;
               const name = String(plant?.name ?? ps?.name ?? 'Producto');
+              const size = String(ps?.size_name ?? ps?.name ?? '');
+              const sede = String((stock?.headquarter as Record<string, unknown> | undefined)?.name ?? '');
               const tc = TYPE_CONFIG[m.type] ?? TYPE_CONFIG.entry;
               const date = m.created_at ? new Date(m.created_at as string) : null;
               const dateStr = date ? date.toLocaleDateString('es-VE', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
@@ -194,6 +214,9 @@ export default function Kardex() {
                     <span className="text-xs font-bold text-gray-800">{name}</span>
                     <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ color: tc.color, backgroundColor: tc.bg }}>{tc.label}</span>
                   </div>
+                  {(size || sede) && (
+                    <p className="mb-1 text-[11px] text-gray-400">{[size, sede].filter(Boolean).join(' · ')}</p>
+                  )}
                   <div className="flex items-center justify-between">
                     <span className={`text-sm font-extrabold ${m.type === 'exit' ? 'text-red-600' : m.type === 'entry' ? 'text-green-600' : 'text-teal-600'}`}>
                       {m.type === 'exit' ? '-' : '+'}{Number(m.quantity ?? 0)}
@@ -235,18 +258,27 @@ export default function Kardex() {
             {/* Product search */}
             <label className="mb-1 block text-[11px] font-semibold text-gray-500">Producto</label>
             <div className="relative mb-2">
-              <input type="text" value={stockSearch} onChange={(e) => { setStockSearch(e.target.value); setShowStockDropdown(true); }} onFocus={() => setShowStockDropdown(true)} placeholder="Buscar producto..." className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs focus:outline-none" />
+              <input type="text" value={stockSearch} onChange={(e) => { setStockSearch(e.target.value); setSelectedStock(null); setShowStockDropdown(true); }} onFocus={() => setShowStockDropdown(true)} placeholder="Buscar producto..." className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-xs focus:outline-none" />
               {showStockDropdown && stocks.length > 0 && (
                 <div className="absolute left-0 right-0 top-full z-10 mt-1 max-h-40 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-lg">
-                  {stocks.map((s) => (
-                    <button key={s.id} type="button" onClick={() => { setForm((f) => ({ ...f, stock_id: String(s.id) })); setStockSearch(s.name); setShowStockDropdown(false); }} className="flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-gray-50">
-                      <span className="font-semibold text-gray-700">{s.name}</span>
-                      <span className="text-gray-400">{s.quantity} uds</span>
-                    </button>
-                  ))}
+                  {stocks.map((s) => {
+                    const label = [s.name, s.size].filter(Boolean).join(' · ');
+                    const context = [s.sede, `${s.quantity} uds`].filter(Boolean).join(' · ');
+                    return (
+                      <button key={s.id} type="button" onClick={() => { setForm((f) => ({ ...f, stock_id: String(s.id) })); setStockSearch(s.name); setSelectedStock(s); setShowStockDropdown(false); }} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-gray-50">
+                        <span className="min-w-0 font-semibold text-gray-700">{label}</span>
+                        <span className="shrink-0 text-gray-400">{context}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
+            {selectedStock && (
+              <p className="mb-2 rounded-lg bg-teal-50 px-3 py-1.5 text-[11px] font-semibold text-teal-800">
+                {[selectedStock.name, selectedStock.size, selectedStock.sede].filter(Boolean).join(' · ')}
+              </p>
+            )}
 
             {/* Quantity */}
             <label className="mb-1 block text-[11px] font-semibold text-gray-500">Cantidad</label>
