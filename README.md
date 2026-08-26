@@ -1,32 +1,28 @@
-# React + TypeScript + Vite
+# Frontend de Ceibocorp
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+**Descripción del Proyecto**
 
-Currently, two official plugins are available:
+La aplicación frontend de Ceibocorp es una aplicación web desarrollada con React para la gestión de empleados, inventario y ventas. La aplicación cuenta con una estructura modular y organizada, utilizando componentes reutilizables y rutas para navegar entre diferentes páginas.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+**Componentes y Rutas**
 
-## React Compiler
+La aplicación está organizada en diferentes componentes, cada uno con su propia lógica y responsabilidades. Algunos de los componentes más importantes son:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+*   `Layout`: El componente principal de la aplicación, que contiene la barra de navegación y el contenido principal.
+*   `ProtectedRoute`: Un componente que controla el acceso a ciertas páginas de la aplicación, basado en el rol del usuario.
+*   `EmpleadoCard`, `InventarioCard`, `VentaCard`: Componentes que muestran información detallada sobre empleados, inventario y ventas.
+*   `AlertasStock`, `Empleado`, `Inventario`, `HistorialVentas`, `Kardex`, `Login`: Páginas de la aplicación que ofrecen diferentes funcionalidades.
 
-## Expanding the Oxlint configuration
+**Funcionalidades Verificadas**
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+*   Gestión de empleados
+*   Gestión de inventario
+*   Gestión de ventas
+*   Acceso controlado a ciertas páginas de la aplicación
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+**Tecnologías Utilizadas**
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+*   React
+*   TypeScript
+*   Vite
+*   Tailwind
